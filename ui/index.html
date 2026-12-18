@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>NERO · 工作站资源管理</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/rack.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><span>NERO <small>工作站资源管理</small></span></div>
+    <div class="connection"><span class="dot" id="link-dot"></span><span id="connection">正在连接</span><span class="actor" id="actor" hidden></span></div>
+  </header>
+  <main>
+    <section class="login" id="login-panel" hidden>
+      <h1>登录工作站资源管理台</h1>
+      <p id="login-message" role="status">用个人 SSH 账号获取一次性链接，然后在本机浏览器打开。</p>
+    </section>
+    <div id="workspace" hidden>
+      <div class="page-head">
+        <div><span class="eyebrow" id="host-label"></span><h1 id="page-title">工作站总览</h1></div>
+        <button class="quiet" id="refresh" type="button">刷新</button>
+      </div>
+      <nav class="nav" aria-label="页面">
+        <button data-page="overview" type="button" aria-current="page">工作站总览</button>
+        <button data-page="tasks" type="button">任务管理</button>
+        <button data-page="processes" type="button">全部进程</button>
+        <button data-page="audit" type="button">操作审计</button>
+      </nav>
+      <p class="notice" id="warning" role="status" hidden></p>
+      <section id="view-overview" class="view">
+        <div id="host-metrics" class="metric-grid"></div>
+        <div class="overview">
+          <div class="panel inventory">
+            <div class="section-head"><div><h2>显卡</h2><p id="gpu-summary"></p></div></div>
+            <div id="gpu-list" class="gpus"></div>
+          </div>
+          <figure class="panel rack-panel">
+            <div class="section-head"><div><h2>GPU 机箱</h2><p>选择卡槽查看对应任务</p></div><span class="mono dim" id="rack-label"></span></div>
+            <div id="rack" class="rack"></div>
+            <figcaption><span><i class="key busy"></i>有计算进程</span><span><i class="key"></i>未发现计算进程</span><span><i class="key unknown"></i>未知</span></figcaption>
+          </figure>
+        </div>
+      </section>
+      <section class="view panel" id="view-tasks" hidden>
+        <div class="section-head task-head">
+          <div><h2>任务分组</h2><p id="task-summary"></p></div>
+          <div class="filters">
+            <input id="task-search" type="search" aria-label="搜索任务" placeholder="名称、PID、路径、端口">
+            <select id="task-user" aria-label="任务真实 Linux 用户"><option value="">全部账号</option></select>
+            <select id="task-gpu" aria-label="筛选显卡"><option value="">所有显卡</option></select>
+            <select id="task-kind" aria-label="筛选任务类别"><option value="">所有类别</option></select>
+            <select id="task-origin" aria-label="筛选任务的 AI 来源"><option value="">全部来源</option><option value="ai">AI 相关</option><option value="leftover">AI 疑似遗留</option><option value="codex">Codex</option><option value="claude">Claude Code</option><option value="gemini">Gemini CLI</option><option value="opencode">OpenCode</option><option value="aider">Aider</option><option value="other">其他 AI（人工补记）</option><option value="unknown">来源未识别</option></select>
+            <select id="task-phase" aria-label="筛选任务状态">
+              <option value="">所有状态</option><option value="review">后台待核对</option><option>活跃</option><option>低活动</option><option>疑似闲置</option>
+              <option>超出预计时间</option><option>停止中</option><option>异常残留</option><option>待采集</option>
+            </select>
+            <select id="task-sort" aria-label="任务排序">
+              <option value="pid">按 PID</option><option value="cpu">按 CPU</option><option value="rss">按 RAM</option>
+              <option value="vram">按显存</option><option value="runtime">按运行时长</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-shell">
+          <table>
+            <thead><tr><th>任务 / PID</th><th>Linux 账号</th><th>类型</th><th>CPU</th><th>RAM RSS</th><th>GPU / 显存</th><th>运行时长</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody id="task-rows"></tbody>
+          </table>
+        </div>
+        <div class="paging" id="task-paging"></div>
+      </section>
+      <section class="view panel" id="view-processes" hidden>
+        <div class="section-head task-head">
+          <div><h2>进程清单</h2><p id="process-summary"></p></div>
+          <div class="filters">
+            <input id="process-search" type="search" aria-label="搜索 PID 或程序" placeholder="PID、程序名、路径">
+            <select id="process-user" aria-label="进程 Linux 用户"><option value="">全部账号</option></select>
+            <select id="process-scope" aria-label="进程范围"><option value="all">所有进程</option><option value="user">普通用户</option><option value="system">系统只读</option><option value="unknown">不可读取</option></select>
+            <select id="process-origin" aria-label="筛选进程的 AI 来源"><option value="">全部来源</option><option value="ai">AI 相关</option><option value="leftover">AI 疑似遗留</option><option value="codex">Codex</option><option value="claude">Claude Code</option><option value="gemini">Gemini CLI</option><option value="opencode">OpenCode</option><option value="aider">Aider</option><option value="unknown">来源未识别</option></select>
+            <select id="process-sort" aria-label="进程排序">
+              <option value="pid">按 PID</option><option value="cpu">按 CPU</option><option value="rss">按 RAM</option>
+              <option value="vram">按显存</option><option value="runtime">按运行时长</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-shell"><table>
+          <thead><tr><th>PID / PPID</th><th>进程</th><th>Linux 账号</th><th>CPU</th><th>RAM RSS</th><th>GPU / 显存</th><th>运行时长</th><th>状态</th><th>操作</th></tr></thead>
+          <tbody id="process-rows"></tbody>
+        </table></div>
+        <div class="paging" id="process-paging"></div>
+      </section>
+      <section class="view panel" id="view-audit" hidden>
+        <div class="section-head task-head">
+          <div><h2>操作记录</h2><p id="audit-summary" role="status"></p></div>
+          <button class="quiet" id="export" type="button">导出 CSV</button>
+        </div>
+        <form id="audit-filter" class="filters audit-filters">
+          <label>操作人<input name="actor" maxlength="100"></label>
+          <label>Linux 负责人<input name="owner" maxlength="100"></label>
+          <label>任务名称<input name="task" maxlength="100"></label>
+          <label>操作类型<select name="action">
+            <option value="">全部</option><option>任务登记</option><option>登记修改</option><option>关闭预检</option>
+            <option>关闭请求</option><option>SIGTERM</option><option>关闭超时／发现残留</option>
+            <option>关闭结果</option><option>关闭失败</option><option>强制关闭预检</option><option>强制关闭请求</option><option>SIGKILL</option>
+            <option>登记更新</option><option>请求停止</option><option>停止结果</option><option>停止未执行</option>
+          </select></label>
+          <label>起始时间<input name="from" type="datetime-local"></label>
+          <label>结束时间<input name="to" type="datetime-local"></label>
+          <button type="submit">查询</button>
+        </form>
+        <div class="table-shell"><table>
+          <thead><tr><th>时间</th><th>操作人</th><th>Linux 负责人</th><th>任务</th><th>操作</th><th>记录</th></tr></thead>
+          <tbody id="audit-rows"></tbody>
+        </table></div>
+        <div class="paging" id="audit-paging"></div>
+      </section>
+    </div>
+  </main>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <div class="dialog-top"><span class="eyebrow" id="dialog-label"></span><button type="button" id="dialog-close" class="quiet" aria-label="关闭弹窗">×</button></div>
+    <h2 id="dialog-title"></h2>
+    <div id="dialog-content"></div>
+    <p id="dialog-note" class="dim" role="status"></p>
+  </dialog>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <footer>NERO <span id="updated"></span></footer>
+</body>
+</html>
